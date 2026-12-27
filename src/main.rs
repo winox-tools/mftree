@@ -66,6 +66,10 @@ struct Args {
     #[arg(long)]
     summary: bool,
 
+    /// One-pass overview: summary, top-level entries, largest folders and largest files (N per section from --top)
+    #[arg(long)]
+    overview: bool,
+
     /// Write the result to a file (UTF-8) instead of the console
     #[arg(short, long, value_name = "FILE")]
     output: Option<String>,
@@ -155,7 +159,40 @@ fn run(args: &Args, letter: char, min_size: u64, patterns: &[filter::Matcher]) -
         Some(file) => Box::new(std::fs::File::create(file)?),
         None => Box::new(std::io::stdout().lock()),
     };
-    if args.summary {
+    if args.overview {
+        let s = res.store.summary(5);
+        let (vol_total, vol_free) = volume::disk_space(letter).unzip();
+        let tm = &res.timings;
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+        let summary = output::SummaryOut {
+            volume: format!("{letter}:"),
+            total: vol_total,
+            free: vol_free,
+            files: s.files,
+            dirs: s.dirs,
+            files_size: s.files_size,
+            top_roots: &s.top_roots,
+            mft_read_ms: ms(tm.read_vbr + tm.read_rec0 + tm.io_wait),
+            parse_ms: ms(tm.parse + tm.merge),
+        };
+        let full_paths = !matches!(format, Format::Table);
+        let root_entries = res.store.tree("", 1, args.top, full_paths).ok_or_else(|| {
+            std::io::Error::new(ErrorKind::NotFound, "root not found".to_string())
+        })?;
+        let folders = res.store.top_dirs(args.top);
+        let files = res.store.top(args.top);
+        output::print_overview(
+            &output::OverviewOut {
+                summary,
+                root_entries: &root_entries,
+                folders: &folders,
+                files: &files,
+            },
+            format,
+            compact,
+            &mut sink,
+        )?;
+    } else if args.summary {
         let s = res.store.summary(5);
         let (vol_total, vol_free) = volume::disk_space(letter).unzip();
         let tm = &res.timings;

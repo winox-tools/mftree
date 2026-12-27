@@ -11,6 +11,7 @@ On the author's machine (NVMe SSD, ~3.5M MFT records, ~2.4M named entries) a ful
 - Top-N largest files and folders (folder sizes include everything nested)
 - Directory tree from any folder, up to the full tree of the volume
 - Volume summary (`--summary`): size, used, free, counts, top root folders
+- One-pass overview (`--overview`): summary, top root entries, largest folders and largest files in a single scan
 - Search by name (case-insensitive regex, falls back to substring)
 - Duplicate candidates grouped by file size
 - Filters: `--min-size`, `--exclude` (glob, regex, name or path prefix), `--exclude-meta`
@@ -60,6 +61,7 @@ mftree.exe C: --benchmark
 | `-t, --top <N>`, `--limit <N>` | Number of results (default 20); children per level with `--tree`; groups with `-d` |
 | `--dirs` | Largest folders |
 | `--summary` | Volume summary instead of a list |
+| `--overview` | One-pass overview: summary, top root entries, largest folders and largest files (`-t` sets the per-section count) |
 | `--tree <PATH>`, `--depth <N>` (`--max-depth`), `--full` | Directory tree; `--full` ignores depth and the per-level limit |
 | `-s, --search <PATTERN>` | Search by name |
 | `-d, --duplicates` | Files with equal sizes |
