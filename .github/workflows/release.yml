@@ -1,62 +1,93 @@
 name: release
 
 on:
+  pull_request:
   push:
-    tags:
-      - "v*"
+    tags: ['v*']
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - run: rustup target add x86_64-pc-windows-msvc
+      - run: cargo test --locked --release --target x86_64-pc-windows-msvc
+      - run: cargo build --locked --release --target x86_64-pc-windows-msvc
 
-      - name: Add target
-        run: rustup target add x86_64-pc-windows-msvc
-
-      - name: Test
-        run: cargo test --release --target x86_64-pc-windows-msvc
-
-      - name: Build
-        run: cargo build --release --target x86_64-pc-windows-msvc
-
-      - name: Package
+      - name: Package CLI and Winox installer
         shell: pwsh
         run: |
-          $name = "mftree-x86_64-pc-windows"
-          New-Item -ItemType Directory -Path $name | Out-Null
-          Copy-Item target/x86_64-pc-windows-msvc/release/mftree.exe, README.md, LICENSE -Destination $name
-          Compress-Archive -Path "$name/*" -DestinationPath "$name.zip"
-          $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"
+          $assetDirectory = New-Item -ItemType Directory -Path dist
+          $bundle = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "mftree-winox")
+          $exe = "target/x86_64-pc-windows-msvc/release/mftree.exe"
+          Copy-Item $exe, README.md, LICENSE -Destination $bundle.FullName
+          $cliArchive = Join-Path $assetDirectory.FullName "mftree-x86_64-pc-windows.zip"
+          Compress-Archive -Path "$($bundle.FullName)/*" -DestinationPath $cliArchive
 
-
-      - name: Package Winox module
-        shell: pwsh
-        run: |
           $hostArchive = Join-Path $env:RUNNER_TEMP "winox-gui-x64.zip"
+          $hostFiles = Join-Path $env:RUNNER_TEMP "winox-host"
           Invoke-WebRequest -Uri "https://github.com/winox-tools/winox-gui/releases/download/v0.1.1/winox-gui-x64.zip" -OutFile $hostArchive
-          $bundle = Join-Path $env:RUNNER_TEMP "mftree-winox"
-          Expand-Archive -LiteralPath $hostArchive -DestinationPath $bundle
-          Copy-Item target/x86_64-pc-windows-msvc/release/mftree.exe, README.md, LICENSE -Destination $bundle
-          Set-Content -LiteralPath (Join-Path $bundle "module.txt") -Value "mftree" -Encoding ascii
-          $asset = "mftree-x86_64-pc-windows-winox.zip"
-          Compress-Archive -Path "$bundle/*" -DestinationPath $asset
-          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $asset" | Out-File -Encoding ascii "$asset.sha256"
+          Expand-Archive -LiteralPath $hostArchive -DestinationPath $hostFiles
+          Copy-Item (Join-Path $hostFiles "winox-gui.exe") -Destination $bundle.FullName
 
-      - name: Create release
+          $template = Join-Path $env:RUNNER_TEMP "winox-module.iss"
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/winox-tools/winox-gui/44303f666c4a6c3b91ce2e651c0aea3d4b07d7eb/packaging/module.iss" -OutFile $template
+
+          $compiler = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6/ISCC.exe"
+          if (-not (Test-Path -LiteralPath $compiler)) {
+            choco install innosetup --version=6.4.0 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed." }
+          }
+          $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          & $compiler "/DModuleId=mftree" "/DModuleVersion=$version" "/DPayloadDir=$($bundle.FullName)" "/O$($assetDirectory.FullName)" $template
+          if ($LASTEXITCODE -ne 0) { throw "Winox installer build failed." }
+
+          Get-ChildItem -LiteralPath $assetDirectory.FullName -File | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)" | Out-File -Encoding ascii "$($_.FullName).sha256"
+          }
+
+      - name: Test Winox installer
         shell: pwsh
+        run: |
+          $setup = (Resolve-Path dist/mftree-x86_64-pc-windows-setup.exe).Path
+          $process = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Setup exited with code $($process.ExitCode)." }
+          $root = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "Winox"
+          $hostExe = Join-Path $root "winox-gui.exe"
+          $moduleExe = Join-Path $root "modules/mftree/mftree.exe"
+          $shortcut = Join-Path ([Environment]::GetFolderPath("Programs")) "Winox.lnk"
+          foreach ($file in @($hostExe, $moduleExe, $shortcut)) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Setup did not install $file." }
+          }
+          $process = Start-Process $hostExe -ArgumentList "--check-launch" -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Winox exited with code $($process.ExitCode)." }
+          & $moduleExe --help
+          if ($LASTEXITCODE -ne 0) { throw "The installed module did not start." }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mftree-windows-x64
+          path: dist/*
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mftree-windows-x64
+          path: dist
+      - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "${{ github.ref_name }}" `
-            mftree-x86_64-pc-windows.zip `
-            mftree-x86_64-pc-windows.zip.sha256 `
-            mftree-x86_64-pc-windows-winox.zip `
-            mftree-x86_64-pc-windows-winox.zip.sha256 `
-            --title "${{ github.ref_name }}" `
-            --generate-notes
+          $assets = (Get-ChildItem dist -File).FullName
+          gh release create $env:RELEASE_TAG @assets --repo $env:GITHUB_REPOSITORY --verify-tag --generate-notes
