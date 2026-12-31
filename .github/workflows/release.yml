@@ -33,6 +33,21 @@ jobs:
           $hash = (Get-FileHash "$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii "$name.zip.sha256"
 
+
+      - name: Package Winox module
+        shell: pwsh
+        run: |
+          $hostArchive = Join-Path $env:RUNNER_TEMP "winox-gui-x64.zip"
+          Invoke-WebRequest -Uri "https://github.com/winox-tools/winox-gui/releases/download/v0.1.0/winox-gui-x64.zip" -OutFile $hostArchive
+          $bundle = Join-Path $env:RUNNER_TEMP "mftree-winox"
+          Expand-Archive -LiteralPath $hostArchive -DestinationPath $bundle
+          Copy-Item target/x86_64-pc-windows-msvc/release/mftree.exe, README.md, LICENSE -Destination $bundle
+          Set-Content -LiteralPath (Join-Path $bundle "module.txt") -Value "mftree" -Encoding ascii
+          $asset = "mftree-x86_64-pc-windows-winox.zip"
+          Compress-Archive -Path "$bundle/*" -DestinationPath $asset
+          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $asset" | Out-File -Encoding ascii "$asset.sha256"
+
       - name: Create release
         shell: pwsh
         env:
@@ -41,5 +56,7 @@ jobs:
           gh release create "${{ github.ref_name }}" `
             mftree-x86_64-pc-windows.zip `
             mftree-x86_64-pc-windows.zip.sha256 `
+            mftree-x86_64-pc-windows-winox.zip `
+            mftree-x86_64-pc-windows-winox.zip.sha256 `
             --title "${{ github.ref_name }}" `
             --generate-notes

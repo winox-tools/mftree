@@ -31,6 +31,14 @@ cargo build --release
 
 The binary is `target\release\mftree.exe`.
 
+## Winox GUI
+
+Download the `-winox.zip` asset from a release that includes it, extract the
+entire archive, and run `install.cmd`. If Windows has blocked the downloaded
+archive, unblock the official ZIP in its properties before extracting it.
+Open **Winox** from the Start menu and click **Обновить список** if Winox
+was already open. Use **Удалить модуль** to remove the managed copy of mftree.
+
 ## Usage
 
 ```powershell
