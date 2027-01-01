@@ -42,4 +42,4 @@ jobs:
             mftree-x86_64-pc-windows.zip `
             mftree-x86_64-pc-windows.zip.sha256 `
             --title "${{ github.ref_name }}" `
-            --generate-notes
+            --latest=false --generate-notes

@@ -23,6 +23,10 @@ On the author's machine (NVMe SSD, ~3.5M MFT records, ~2.4M named entries) a ful
 - An **elevated** shell (Run as administrator): raw volume access needs it. Without elevation the tool prints an error and exits with code 1.
 - Rust (edition 2021) to build from source
 
+## Winox Tree
+
+Download [winox-tree.exe](https://github.com/winox-tools/mftree/releases/latest/download/winox-tree.exe) and run it directly. The [offline ZIP](https://github.com/winox-tools/mftree/releases/latest/download/winox-tree-windows-x64.zip) includes the mftree CLI. Keep both executables in the same folder after extracting.
+
 ## Build
 
 ```powershell

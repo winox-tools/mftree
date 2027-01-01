@@ -1,0 +1,13 @@
+name: Winox desktop updates
+
+on:
+  schedule:
+    - cron: '12,27,42,57 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  portable:
+    uses: winox-tools/winox-gui/.github/workflows/portable-release.yml@main
