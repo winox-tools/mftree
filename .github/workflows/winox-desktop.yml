@@ -10,4 +10,4 @@ permissions:
 
 jobs:
   portable:
-    uses: winox-tools/winox-gui/.github/workflows/portable-release.yml@main
+    uses: winox-tools/gui/.github/workflows/portable-release.yml@main
