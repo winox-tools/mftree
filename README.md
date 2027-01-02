@@ -1,6 +1,6 @@
-# mftree
+# winox-mftree
 
-A fast CLI scanner for NTFS volumes. It reads and parses the `$MFT` (Master File Table) directly instead of walking directories with `FindFirstFile`/`FindNextFile`, so a full scan of a volume with millions of files takes a couple of seconds.
+Winox Tree and its command-line utility, `mftree`, analyze NTFS volumes on Windows. The CLI is a fast scanner. It reads and parses the `$MFT` (Master File Table) directly instead of walking directories with `FindFirstFile`/`FindNextFile`, so a full scan of a volume with millions of files takes a couple of seconds.
 
 ![mftree --top 10 on a system volume](docs/demo.gif)
 
